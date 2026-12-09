@@ -160,10 +160,15 @@
       g.beginPath(); g.arc(p.x, p.y, p.size, 0, 7); g.fill();
     });
     g.globalAlpha = 1;
-    g.textAlign = 'left'; g.fillStyle = T.fg; g.font = 'bold 28px monospace'; g.fillText(this.score, 12, 36);
-    g.font = '12px monospace'; g.fillStyle = T.dim; g.fillText(this.name, 12, 54);
-    g.textAlign = 'center'; g.fillStyle = T.accent; g.font = 'bold 26px monospace';
-    if (mt >= 0 && mt <= matchMs) g.fillText(Math.ceil((matchMs - mt) / 1000), W - 34, 36);
+    if (local) {
+      g.textAlign = 'left'; g.fillStyle = T.fg; g.font = 'bold 28px monospace'; g.fillText(this.score, 12, 36);
+      g.font = '12px monospace'; g.fillStyle = T.dim; g.fillText(this.name, 12, 54);
+      g.textAlign = 'center'; g.fillStyle = T.accent; g.font = 'bold 26px monospace';
+      if (mt >= 0 && mt <= matchMs) g.fillText(Math.ceil((matchMs - mt) / 1000), W - 34, 36);
+    } else {
+      g.textAlign = 'left'; g.fillStyle = T.fg; g.font = 'bold 54px monospace'; g.fillText(this.score, 16, 56);
+      g.font = 'bold 24px monospace'; g.fillStyle = T.dim; g.fillText(this.name, 16, 86);
+    }
     this.toasts.forEach(t => { g.fillStyle = t.good ? T.good : T.bad; g.font = 'bold 22px monospace'; g.fillText(t.text, W / 2, HOOP_Y + 80 - (mt - t.t) / 14); });
     g.fillStyle = T.accent; g.font = 'bold 64px monospace';
     if (mt < 0) g.fillText(Math.ceil(-mt / 1000), W / 2, H / 2); else if (mt > matchMs) { g.font = 'bold 40px monospace'; g.fillText('BUZZER', W / 2, H / 2); }
@@ -173,14 +178,25 @@
   ED.Games.hoops = {
     create(stage, match, cfg, cb) {
       const h = ED.h, cv1 = h('canvas', { width: W, height: H }), cv2 = h('canvas', { width: W, height: H });
-      stage.append(h('div', { class: 'split' }, cv1, cv2), h('div', { class: 'hint' }, cfg.rules));
+      stage.append(
+        h('div', { class: 'hoops-arena' },
+          h('div', { class: 'hoops-frame' },
+            cv1,
+            h('div', { class: 'hoops-pip' }, cv2)
+          )
+        ),
+        h('div', { class: 'hint' }, cfg.rules)
+      );
       const me = new Panel(cv1, 'YOU', cfg), rival = new Panel(cv2, match.opponent.name, cfg);
       me.isLocal = true;                       // only local scores fire the screen glow
       const matchMs = cfg.matchSeconds * 1000, rnd = ED.rng(match.seed ^ 0xB07), skill = ED.CONFIG.dev.botSkill;
       let startAt = 0, raf = 0, dead = false, done = false, nextBot = 700, samples = [];
 
       function mtNow() { return performance.now() - startAt; }
-      function pos(e) { const r = cv1.getBoundingClientRect(), k = W / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, t: performance.now() }; }
+      function pos(e) {
+        const r = cv1.getBoundingClientRect();
+        return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height), t: performance.now() };
+      }
       const down = e => { samples = [pos(e)]; cv1.setPointerCapture && cv1.setPointerCapture(e.pointerId); };
       const move = e => { if (samples.length) samples.push(pos(e)); };
       const up = e => {
