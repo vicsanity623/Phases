@@ -70,6 +70,14 @@ button.primary:hover:not(:disabled){filter:brightness(1.05)}
 .split{flex:1 1 auto;min-height:0;display:flex;gap:10px;justify-content:center;align-items:stretch}
 .split canvas{flex:0 0 auto;background:#0a0e15;border:1px solid var(--line);border-radius:12px;
   touch-action:none;display:block;box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.4)}
+.hoops-arena{flex:1 1 auto;min-height:0;display:flex;justify-content:center;align-items:center}
+.hoops-frame{position:relative;flex:0 0 auto}
+.hoops-frame > canvas{width:100%;height:100%;background:#0a0e15;border:1px solid var(--line);border-radius:12px;
+  touch-action:none;display:block;box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.4)}
+.hoops-pip{position:absolute;left:10px;bottom:10px;width:25%;aspect-ratio:360 / 520;border-radius:10px;
+  overflow:hidden;border:1.5px solid rgba(255,215,112,.45);background:#0a0e15;
+  box-shadow:0 8px 24px rgba(0,0,0,.75);pointer-events:none;z-index:2}
+.hoops-pip > canvas{width:100%;height:100%;display:block}
 .hint{color:var(--dim);font-size:.8em;text-align:center;margin:2px 8px 6px;line-height:1.45;flex:0 0 auto}
 .controls{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;flex:0 0 auto;
   max-width:640px;width:100%;margin:0 auto;padding:0 8px}
