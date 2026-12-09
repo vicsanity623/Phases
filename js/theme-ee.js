@@ -252,6 +252,22 @@
   function fitCanvases() {
     const screen = document.getElementById('screen');
     if (!screen || screen.hidden) return;
+
+    const arena = screen.querySelector('.hoops-arena');
+    if (arena) {
+      const frame = arena.querySelector('.hoops-frame');
+      const cv = frame && frame.querySelector('canvas');
+      const box = arena.getBoundingClientRect();
+      if (frame && cv && box.height >= 60 && box.width >= 60) {
+        const ar = (cv.width || 360) / (cv.height || 520);
+        let w = box.width - 8, h = w / ar;
+        if (h > box.height - 8) { h = box.height - 8; w = h * ar; }
+        frame.style.width = Math.floor(w) + 'px';
+        frame.style.height = Math.floor(h) + 'px';
+      }
+      return;
+    }
+
     const split = screen.querySelector('.split');
     if (!split) return;
     const box = split.getBoundingClientRect();
