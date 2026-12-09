@@ -3,14 +3,15 @@ window.ED = window.ED || {};
 (function (ED) {
   'use strict';
 
-  /* ---- Theme tokens for canvas drawing (themers: edit here or override per game) ---- */
-  ED.Theme = { bg: '#15171c', fg: '#e8e8e8', dim: '#80858f', accent: '#ffd54a', good: '#5ee08a', bad: '#ff6b6b' };
+  /* ---- Theme tokens for canvas drawing (Elden Earth palette) ---- */
+  ED.Theme = { bg: '#0a0e15', fg: '#e8eef6', dim: '#8095ad', accent: '#ffd770', good: '#4fd6c4', bad: '#ff6b6b' };
 
   /* ---- tiny utils ---- */
   ED.h = function (tag, attrs) {
     const e = document.createElement(tag);
     for (const k in (attrs || {})) {
       const v = attrs[k];
+      if (v == null) continue;                 // null/undefined = omit (e.g. disabled: st.open ? null : 'disabled')
       if (k === 'class') e.className = v;
       else if (k === 'html') e.innerHTML = v;
       else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);

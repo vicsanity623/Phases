@@ -13,9 +13,14 @@
   }
 
   class RaceSim {
-    constructor(cfg, pickups) {
+    constructor(cfg, pickups, tag) {
       this.cfg = cfg; this.tms = -cfg.lightsSec * 1000; this.dist = 0; this.speed = 0; this.gear = 1; this.gearStart = 0;
-      this.launched = false; this.launchAt = null; this.mult = 1; this.gauge = 0; this.nitroOn = false; this.lockUntil = 0;
+      this.launched = false; this.launchAt = null; this.mult = 1;
+      // boost tank in SECONDS of burn time (config: boostSeconds per grab,
+      // maxBoostSeconds cap). NITRO burns whatever is banked - no minimum.
+      this.boostSec = 0; this.nitroOn = false; this.lockUntil = 0;
+      this.tag = tag || 'you';            // who drives the fx:glow flash
+      this.effects = [];                  // grab pops (cosmetic, wall-ish time)
       this.finishT = null; this.queue = []; this.log = []; this.events = [];
       this.pickups = pickups.map(d => ({ d, taken: false }));
     }
@@ -46,12 +51,20 @@
         if (t < this.lockUntil || !this.launched) return;
         const N = this.cfg.nitro; let best = null;
         this.pickups.forEach(p => { if (!p.taken && Math.abs(p.d - this.dist) <= N.grabWindow && (!best || Math.abs(p.d - this.dist) < Math.abs(best.d - this.dist))) best = p; });
-        if (best) { best.taken = true; const perfect = Math.abs(best.d - this.dist) <= N.perfectWindow;
-          this.gauge = Math.min(100, this.gauge + (perfect ? N.perfectGain : N.gain)); this.ev(perfect ? 'PERFECT GRAB' : 'NITRO GRAB', 'good'); }
+        if (best) {
+          best.taken = true;
+          const perfect = Math.abs(best.d - this.dist) <= N.perfectWindow;
+          this.boostSec = Math.min(N.maxBoostSeconds, this.boostSec + N.boostSeconds);
+          // POP: explosion ring + sparks at the pickup, plus a screen glow
+          this.effects.push({ t: this.tms, x: W / 2, y: CAR_Y - (best.d - this.dist) * PPM, perfect });
+          this.ev(perfect ? 'PERFECT GRAB' : 'NITRO GRAB', 'good');
+          ED.Bus.emit('fx:glow', { kind: perfect ? 'grab-perfect' : 'grab', who: this.tag });
+        }
         else { this.lockUntil = t + N.missLockSec; this.ev('MISSED GRAB', 'bad'); }
       } else if (q.type === 'nitro') {
         if (this.nitroOn) { this.nitroOn = false; this.ev('NITRO OFF', 'dim'); }
-        else if (this.gauge >= this.cfg.nitro.minFire) { this.nitroOn = true; this.ev('NITRO!', 'good'); }
+        else if (this.boostSec > 0) { this.nitroOn = true; this.ev('NITRO!', 'good'); }
+        else this.ev('BOOST TANK EMPTY', 'dim');
       }
     }
 
@@ -66,7 +79,7 @@
       }
       const g = c.gears[this.gear - 1]; let accel = g.accel * (this.gear === 1 ? this.mult : 1);
       if (g.dur && (t - this.gearStart) / g.dur >= 1) accel = 0;               // rev limiter: shift!
-      if (this.nitroOn) { accel *= c.nitro.accelMult; this.gauge -= c.nitro.burnPerSec * dt; if (this.gauge <= 0) { this.gauge = 0; this.nitroOn = false; this.ev('NITRO EMPTY', 'dim'); } }
+      if (this.nitroOn) { accel *= c.nitro.accelMult; this.boostSec -= dt; if (this.boostSec <= 0) { this.boostSec = 0; this.nitroOn = false; this.ev('BOOST EMPTY', 'dim'); } }
       this.speed += accel * dt; const prev = this.dist; this.dist += this.speed * dt;
       if (this.finishT === null && this.dist >= c.distance) { this.finishT = t - dt + dt * (c.distance - prev) / (this.dist - prev); this.ev('FINISH', 'good'); }
     }
@@ -90,7 +103,7 @@
       const g = cfg.gears[sim.gear - 1];
       if (g.dur && (t - sim.gearStart) / g.dur >= st.shift[sim.gear - 1]) sim.input('primary', at);
       sim.pickups.forEach((p, i) => { if (!p.taken && !p.tried && sim.dist >= p.d + st.grab[i]) { p.tried = true; sim.input('grab', at); } });
-      if (!sim.nitroOn && sim.gauge >= 60 && t - st.last > 0.5 && (sim.dist > cfg.distance * 0.5 || sim.gauge >= 95)) { st.last = t; sim.input('nitro', at); }
+      if (!sim.nitroOn && sim.boostSec >= 3 && t - st.last > 0.5 && (sim.dist > cfg.distance * 0.5 || sim.boostSec >= 5.5)) { st.last = t; sim.input('nitro', at); }
     };
   }
 
@@ -107,6 +120,21 @@
     const fy = CAR_Y - (cfg.distance - sim.dist) * PPM; if (fy > -30 && fy < H) A.draw(g, 'drag.finish', 60, fy - 12, 180, 24);
     if (sim.nitroOn) A.draw(g, 'drag.nitro.flame', W / 2 - 10, CAR_Y + 40, 20, 40, { noLabel: true, fill: 'rgba(255,213,74,.5)', stroke: T.accent });
     A.draw(g, carKey, W / 2 - 22, CAR_Y - 40, 44, 80);
+    // GRAB POP: expanding ring + radial sparks where the pickup exploded.
+    sim.effects = sim.effects.filter(e => sim.tms - e.t < 650);
+    sim.effects.forEach(e => {
+      const age = sim.tms - e.t, k = age / 650, col = e.perfect ? '255,215,112' : '79,214,196';
+      g.lineWidth = 3.5 * (1 - k) + 0.5;
+      g.strokeStyle = `rgba(${col},${(1 - k).toFixed(3)})`;
+      g.beginPath(); g.arc(e.x, e.y, 10 + age * 0.12, 0, 7); g.stroke();
+      g.beginPath(); g.arc(e.x, e.y, 4 + age * 0.05, 0, 7); g.stroke();
+      g.fillStyle = `rgba(${col},${(1 - k).toFixed(3)})`;
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * 6.2832 + (e.perfect ? 0.26 : 0), dd = age * 0.17 * (0.55 + (i % 3) * 0.25);
+        g.beginPath(); g.arc(e.x + Math.cos(a) * dd, e.y + Math.sin(a) * dd, 2.6 * (1 - k) + 0.4, 0, 7); g.fill();
+      }
+      if (age < 130) { g.fillStyle = `rgba(255,255,255,${(0.75 * (1 - age / 130)).toFixed(3)})`; g.beginPath(); g.arc(e.x, e.y, 15, 0, 7); g.fill(); }
+    });
     // lights tree
     if (sim.tms < 1500) { const lit = sim.tms >= 0 ? 4 : Math.min(3, Math.floor((sim.tms + cfg.lightsSec * 1000) / 1000) + 1);
       for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(W / 2 - 30 + i * 30, 90, 10, 0, 7); g.fillStyle = lit === 4 ? T.good : (i < lit ? T.accent : '#333'); g.fill(); } }
@@ -118,8 +146,11 @@
     g.strokeStyle = T.dim; g.strokeRect(bx, by, 16, bh);
     g.fillStyle = 'rgba(255,213,74,.35)'; g.fillRect(bx, by + bh * (1 - S.perfectTo), 16, bh * (S.perfectTo - S.perfectFrom));
     g.fillStyle = T.fg; g.fillRect(bx + 2, by + bh * (1 - sim.rpm()), 12, bh * sim.rpm()); g.fillStyle = T.dim; g.textAlign = 'left'; g.fillText('RPM', bx, by + bh + 14);
-    const nx = W - 24; g.strokeStyle = T.dim; g.strokeRect(nx, by, 16, bh);                          // nitro bar
-    g.fillStyle = sim.nitroOn ? T.accent : T.good; g.fillRect(nx + 2, by + bh * (1 - sim.gauge / 100), 12, bh * sim.gauge / 100); g.fillStyle = T.dim; g.fillText('N2O', nx - 4, by + bh + 14);
+    const nx = W - 24; g.strokeStyle = T.dim; g.strokeRect(nx, by, 16, bh);                          // nitro bar (SECONDS of boost)
+    const boostMax = cfg.nitro.maxBoostSeconds;
+    g.fillStyle = sim.nitroOn ? T.accent : T.good; g.fillRect(nx + 2, by + bh * (1 - sim.boostSec / boostMax), 12, bh * sim.boostSec / boostMax);
+    g.fillStyle = T.dim; g.fillText('N2O', nx - 4, by + bh + 14);
+    if (sim.boostSec > 0) { g.fillStyle = sim.nitroOn ? T.accent : T.good; g.textAlign = 'right'; g.fillText(sim.boostSec.toFixed(1) + 's', nx + 16, by + bh + 26); g.textAlign = 'left'; }
     g.fillStyle = T.dim; g.fillRect(W / 2 - 60, H - 14, 120, 4); g.fillStyle = T.accent; g.fillRect(W / 2 - 60, H - 14, 120 * Math.min(1, sim.dist / cfg.distance), 4);
     const last = sim.events[sim.events.length - 1];
     if (last && sim.tms / 1000 - last.t < 1.1) { g.textAlign = 'center'; g.font = 'bold 18px monospace'; g.fillStyle = last.kind === 'good' ? T.good : last.kind === 'bad' ? T.bad : T.fg; g.fillText(last.text, W / 2, 150 - (sim.tms / 1000 - last.t) * 20); }
@@ -128,7 +159,7 @@
   ED.Games.drag = {
     create(stage, match, cfg, cb) {
       const h = ED.h, cv1 = h('canvas', { width: W, height: H }), cv2 = h('canvas', { width: W, height: H });
-      const pickups = makePickups(cfg, match.seed), me = new RaceSim(cfg, pickups), rv = new RaceSim(cfg, pickups);
+      const pickups = makePickups(cfg, match.seed), me = new RaceSim(cfg, pickups, 'you'), rv = new RaceSim(cfg, pickups, 'rival');
       const bot = makeBot(cfg, match.seed, ED.CONFIG.dev.botSkill), trackName = match.track ? match.track.name : '';
       const bPrimary = h('button', { class: 'primary' }, 'LAUNCH / SHIFT'), bGrab = h('button', {}, 'GRAB'), bNitro = h('button', {}, 'NITRO');
       stage.append(h('div', { class: 'split' }, cv1, cv2), h('div', { class: 'controls' }, bGrab, bPrimary, bNitro),

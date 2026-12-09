@@ -21,20 +21,23 @@ ED.CONFIG = {
     drag: {
       id: 'drag', title: 'Street Drag Race',
       blurb: 'Split-screen 1v1 QTE drag race. Nail the launch, time your shifts, grab nitro.',
-      rules: 'Tap LAUNCH on green (not before!). SHIFT inside the bright zone of the rev bar. GRAB as nitro pickups pass. NITRO to burn the gauge when you choose. Gas is automatic - no steering.',
+      rules: 'Tap LAUNCH on green (not before!). SHIFT inside the bright zone of the rev bar. GRAB as nitro pickups pass - each grab banks 2s of boost. NITRO burns whatever you have banked, full gauge or not. Gas is automatic - no steering.',
       fee: 75,
       scheduleLabel: 'Opens every Thursday for 24 hours (UTC)',
       schedule: { type: 'weekly', weekday: 4, durationHours: 24 },   // 0=Sun ... 4=Thu
-      distance: 400, lightsSec: 3, autoLaunchSec: 0.6, graceAfterFirstFinishSec: 8,
+      distance: 800, lightsSec: 3, autoLaunchSec: 0.6, graceAfterFirstFinishSec: 8,
       launch: { perfect: 0.12, great: 0.25, good: 0.40,
                 mult: { perfect: 1.10, great: 1.05, good: 1.0, slow: 0.90 },
                 falseStartDelay: 0.5, falseMult: 0.8 },
       gears: [ { accel: 14, dur: 1.4 }, { accel: 12, dur: 1.6 }, { accel: 10, dur: 1.8 },
                { accel: 8, dur: 2.0 }, { accel: 6, dur: 0 } ],            // last gear: dur 0 = no more shifts
       shift: { goodFrom: 0.6, perfectFrom: 0.82, perfectTo: 0.97, perfectBoost: 2.0, earlyLoss: 2.0, lateLoss: 2.0 },
-      nitro: { pickups: 5, firstAt: 40, spacing: 70, jitter: 15,
-               grabWindow: 8, perfectWindow: 3, gain: 34, perfectGain: 50, missLockSec: 0.4,
-               accelMult: 1.7, burnPerSec: 50, minFire: 5 }
+      // BOOST ECONOMY (2026-12-09): gauge is measured in SECONDS of burn time.
+      // Every grab banks boostSeconds (capped at maxBoostSeconds); NITRO taps
+      // burn whatever is banked - no minimum, a half-empty tank still goes.
+      nitro: { pickups: 8, firstAt: 50, spacing: 100, jitter: 25,
+               grabWindow: 8, perfectWindow: 3, boostSeconds: 2, maxBoostSeconds: 6,
+               missLockSec: 0.4, accelMult: 1.7 }
     }
   },
 
