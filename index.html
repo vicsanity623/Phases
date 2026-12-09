@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Elden Earth - Arcade Diversions (Shell)</title>
+<link rel="stylesheet" href="css/shell.css">
+</head>
+<body>
+<!-- ARCADE HUB (mount point: replace with the live Arcade screen; keep ED.Hub.entries registration) -->
+<main id="hub">
+  <header class="bar"><strong>ARCADE</strong><span class="dim">shell build</span><span id="hubBal" class="bal"></span></header>
+  <section id="cards" class="cards"></section>
+</main>
+
+<!-- MINI GAME SCREEN (match flow renders here) -->
+<main id="screen" hidden></main>
+
+<!-- DEV / QA PANEL: delete this element + js/dev.js for production -->
+<aside id="dev"></aside>
+
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/schedule.js"></script>
+<script src="js/flow.js"></script>
+<script src="js/games/hoops.js"></script>
+<script src="js/games/drag.js"></script>
+<script src="js/hub.js"></script>
+<script src="js/dev.js"></script>
+</body>
+</html>
